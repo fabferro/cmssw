@@ -20,7 +20,6 @@
 #include "DataFormats/ProtonReco/interface/ForwardProtonFwd.h"
 #include "DataFormats/CTPPSReco/interface/CTPPSLocalTrackLite.h"
 #include "DataFormats/CTPPSReco/interface/CTPPSLocalTrackLiteFwd.h"
-#include "DataFormats/Common/interface/DetSetVector.h"
 #include "DataFormats/CTPPSReco/interface/TotemRPRecHit.h"
 #include "DataFormats/CTPPSReco/interface/CTPPSPixelRecHit.h"
 
@@ -47,8 +46,8 @@ private:
 
   edm::EDGetTokenT<edm::HepMCProduct> tokenHepMCAfterSmearing_;
 
-  edm::EDGetTokenT<std::map<int, edm::DetSetVector<TotemRPRecHit>>> tokenStripRecHitsPerParticle_;
-  edm::EDGetTokenT<std::map<int, edm::DetSetVector<CTPPSPixelRecHit>>> tokenPixelRecHitsPerParticle_;
+  edm::EDGetTokenT<std::map<int, std::vector<TotemRPRecHit>>> tokenStripRecHitsPerParticle_;
+  edm::EDGetTokenT<std::map<int, std::vector<CTPPSPixelRecHit>>> tokenPixelRecHitsPerParticle_;
 
   edm::EDGetTokenT<CTPPSLocalTrackLiteCollection> tracksToken_;
 
@@ -100,9 +99,9 @@ CTPPSProtonReconstructionEfficiencyEstimatorMC::CTPPSProtonReconstructionEfficie
     const edm::ParameterSet &iConfig)
     : tokenHepMCAfterSmearing_(
           consumes<edm::HepMCProduct>(iConfig.getParameter<edm::InputTag>("tagHepMCAfterSmearing"))),
-      tokenStripRecHitsPerParticle_(consumes<std::map<int, edm::DetSetVector<TotemRPRecHit>>>(
+        tokenStripRecHitsPerParticle_(consumes<std::map<int, std::vector<TotemRPRecHit>>>(
           iConfig.getParameter<edm::InputTag>("tagStripRecHitsPerParticle"))),
-      tokenPixelRecHitsPerParticle_(consumes<std::map<int, edm::DetSetVector<CTPPSPixelRecHit>>>(
+        tokenPixelRecHitsPerParticle_(consumes<std::map<int, std::vector<CTPPSPixelRecHit>>>(
           iConfig.getParameter<edm::InputTag>("tagPixelRecHitsPerParticle"))),
       tracksToken_(consumes<CTPPSLocalTrackLiteCollection>(iConfig.getParameter<edm::InputTag>("tagTracks"))),
       tokenRecoProtonsMultiRP_(
@@ -173,10 +172,10 @@ void CTPPSProtonReconstructionEfficiencyEstimatorMC::analyze(const edm::Event &i
   iEvent.getByToken(tokenHepMCAfterSmearing_, hHepMCAfterSmearing);
   HepMC::GenEvent *hepMCEventAfterSmearing = (HepMC::GenEvent *)hHepMCAfterSmearing->GetEvent();
 
-  edm::Handle<std::map<int, edm::DetSetVector<TotemRPRecHit>>> hStripRecHitsPerParticle;
+  edm::Handle<std::map<int, std::vector<TotemRPRecHit>>> hStripRecHitsPerParticle;
   iEvent.getByToken(tokenStripRecHitsPerParticle_, hStripRecHitsPerParticle);
 
-  edm::Handle<std::map<int, edm::DetSetVector<CTPPSPixelRecHit>>> hPixelRecHitsPerParticle;
+  edm::Handle<std::map<int, std::vector<CTPPSPixelRecHit>>> hPixelRecHitsPerParticle;
   iEvent.getByToken(tokenPixelRecHitsPerParticle_, hPixelRecHitsPerParticle);
 
   edm::Handle<CTPPSLocalTrackLiteCollection> tracks;
@@ -228,20 +227,20 @@ void CTPPSProtonReconstructionEfficiencyEstimatorMC::analyze(const edm::Event &i
   for (const auto &pp : *hStripRecHitsPerParticle) {
     const auto barcode = pp.first;
 
-    for (const auto &ds : pp.second) {
-      CTPPSDetId detId(ds.detId());
+    for (const auto &hit : pp.second) {
+      CTPPSDetId detId(hit.detId());
       CTPPSDetId rpId = detId.rpId();
-      particleInfo[barcode].recHitsPerRP[rpId] += ds.size();
+      particleInfo[barcode].recHitsPerRP[rpId]++;
     }
   }
 
   for (const auto &pp : *hPixelRecHitsPerParticle) {
     const auto barcode = pp.first;
 
-    for (const auto &ds : pp.second) {
-      CTPPSDetId detId(ds.detId());
+    for (const auto &hit : pp.second) {
+      CTPPSDetId detId(hit.detId());
       CTPPSDetId rpId = detId.rpId();
-      particleInfo[barcode].recHitsPerRP[rpId] += ds.size();
+      particleInfo[barcode].recHitsPerRP[rpId]++;
     }
   }
 
