@@ -102,16 +102,16 @@ TotemVFATRawToDigi::TotemVFATRawToDigi(const edm::ParameterSet &conf)
 
   // declare products
   if (subSystem == ssTrackingStrip)
-    produces<DetSetVector<TotemRPDigi>>(subSystemName);
+    produces<vector<TotemRPDigi>>(subSystemName);
 
   else if (subSystem == ssTimingDiamond)
-    produces<DetSetVector<CTPPSDiamondDigi>>(subSystemName);
+    produces<vector<CTPPSDiamondDigi>>(subSystemName);
 
   else if (subSystem == ssTotemTiming)
-    produces<DetSetVector<TotemTimingDigi>>(subSystemName);
+    produces<vector<TotemTimingDigi>>(subSystemName);
 
   else if (subSystem == ssTotemT2)
-    produces<edmNew::DetSetVector<TotemT2Digi>>(subSystemName);
+    produces<vector<TotemT2Digi>>(subSystemName);
 
   // set default IDs
   if (fedIds.empty()) {
@@ -147,7 +147,7 @@ TotemVFATRawToDigi::TotemVFATRawToDigi(const edm::ParameterSet &conf)
   });
 
   // conversion status
-  produces<DetSetVector<TotemVFATStatus>>(subSystemName);
+  produces<vector<TotemVFATStatus>>(subSystemName);
 
   totemMappingToken = esConsumes<TotemDAQMapping, TotemReadoutRcd>(ESInputTag("", subSystemName));
   analysisMaskToken = esConsumes<TotemAnalysisMask, TotemAnalysisMaskRcd>(ESInputTag("", subSystemName));
@@ -157,16 +157,16 @@ TotemVFATRawToDigi::~TotemVFATRawToDigi() {}
 
 void TotemVFATRawToDigi::produce(edm::Event &event, const edm::EventSetup &es) {
   if (subSystem == ssTrackingStrip)
-    run<DetSetVector<TotemRPDigi>>(event, es);
+    run<vector<TotemRPDigi>>(event, es);
 
   else if (subSystem == ssTimingDiamond)
-    run<DetSetVector<CTPPSDiamondDigi>>(event, es);
+    run<vector<CTPPSDiamondDigi>>(event, es);
 
   else if (subSystem == ssTotemTiming)
-    run<DetSetVector<TotemTimingDigi>>(event, es);
+    run<vector<TotemTimingDigi>>(event, es);
 
   else if (subSystem == ssTotemT2)
-    run<edmNew::DetSetVector<TotemT2Digi>>(event, es);
+    run<vector<TotemT2Digi>>(event, es);
 }
 
 template <typename DigiType>
@@ -183,7 +183,7 @@ void TotemVFATRawToDigi::run(edm::Event &event, const edm::EventSetup &es) {
   // book output products
   vector<TotemFEDInfo> fedInfo;
   DigiType digi;
-  DetSetVector<TotemVFATStatus> conversionStatus;
+  vector<TotemVFATStatus> conversionStatus;
 
   // raw-data unpacking
   bool data_exist = false;
@@ -221,7 +221,7 @@ void TotemVFATRawToDigi::run(edm::Event &event, const edm::EventSetup &es) {
   // commit products to event
   event.put(make_unique<vector<TotemFEDInfo>>(fedInfo), subSystemName);
   event.put(make_unique<DigiType>(digi), subSystemName);
-  event.put(make_unique<DetSetVector<TotemVFATStatus>>(conversionStatus), subSystemName);
+  event.put(make_unique<vector<TotemVFATStatus>>(std::move(conversionStatus)), subSystemName);
 }
 
 void TotemVFATRawToDigi::endStream() {

@@ -11,20 +11,19 @@
 
 #include "RecoPPS/Local/interface/TimingRecHitProducerAlgorithm.h"
 
-#include "DataFormats/Common/interface/DetSetVectorNew.h"
 #include "DataFormats/TotemReco/interface/TotemT2Digi.h"
 #include "DataFormats/TotemReco/interface/TotemT2RecHit.h"
 
 #include "Geometry/ForwardGeometry/interface/TotemGeometry.h"
 
 class TotemT2RecHitProducerAlgorithm : public TimingRecHitProducerAlgorithm<TotemGeometry,
-                                                                            edmNew::DetSetVector<TotemT2Digi>,
-                                                                            edmNew::DetSetVector<TotemT2RecHit> > {
+                                                                            std::vector<TotemT2Digi>,
+                                                                            std::vector<TotemT2RecHit> > {
 public:
   using TimingRecHitProducerAlgorithm::TimingRecHitProducerAlgorithm;
   void build(const TotemGeometry&,
-             const edmNew::DetSetVector<TotemT2Digi>&,
-             edmNew::DetSetVector<TotemT2RecHit>&) override;
+             const std::vector<TotemT2Digi>&,
+             std::vector<TotemT2RecHit>&) override;
 };
 
 #endif

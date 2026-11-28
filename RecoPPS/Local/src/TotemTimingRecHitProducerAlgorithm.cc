@@ -38,10 +38,10 @@ void TotemTimingRecHitProducerAlgorithm::setCalibration(const PPSTimingCalibrati
 //----------------------------------------------------------------------------------------------------
 
 void TotemTimingRecHitProducerAlgorithm::build(const CTPPSGeometry& geom,
-                                               const edm::DetSetVector<TotemTimingDigi>& input,
-                                               edm::DetSetVector<TotemTimingRecHit>& output) {
-  for (const auto& vec : input) {
-    const CTPPSDetId detid(vec.detId());
+                                               const std::vector<TotemTimingDigi>& input,
+                                               std::vector<TotemTimingRecHit>& output) {
+  for (const auto& digi : input) {
+    const CTPPSDetId detid(digi.detId());
 
     float x_pos = 0.f, y_pos = 0.f, z_pos = 0.f;
     float x_width = 0.f, y_width = 0.f, z_width = 0.f;
@@ -61,12 +61,10 @@ void TotemTimingRecHitProducerAlgorithm::build(const CTPPSGeometry& geom,
     } else
       throw cms::Exception("TotemTimingRecHitProducerAlgorithm") << "Failed to retrieve a sensor for " << detid;
 
-    if (!sampicConversions_)
+    if (!sampicConversions_) {
       throw cms::Exception("TotemTimingRecHitProducerAlgorithm") << "No timing conversion retrieved.";
+    }
 
-    edm::DetSet<TotemTimingRecHit>& rec_hits = output.find_or_insert(detid);
-
-    for (const auto& digi : vec) {
       const float triggerCellTimeInstant(sampicConversions_->triggerTime(digi));
       const float timePrecision(sampicConversions_->timePrecision(digi));
       const std::vector<float> time(sampicConversions_->timeSamples(digi));
@@ -97,19 +95,19 @@ void TotemTimingRecHitProducerAlgorithm::build(const CTPPSGeometry& geom,
           (det->name() == "CTPPS_UFSD_Segment" && (*max_it) < saturationLimit_))
         t = constantFractionDiscriminator(time, dataCorrected);
       mode_ = TotemTimingRecHit::CFD;
-      rec_hits.emplace_back(x_pos,
-                            x_width,
-                            y_pos,
-                            y_width,
-                            z_pos,
-                            z_width,
-                            t,
-                            triggerCellTimeInstant,
-                            timePrecision,
-                            *max_corrected_it,
-                            baselineRegression.rms,
-                            mode_);
-    }
+      auto& rechit = output.emplace_back(x_pos,
+                                         x_width,
+                                         y_pos,
+                                         y_width,
+                                         z_pos,
+                                         z_width,
+                                         t,
+                                         triggerCellTimeInstant,
+                                         timePrecision,
+                                         *max_corrected_it,
+                                         baselineRegression.rms,
+                                         mode_);
+      rechit.setDetId(detid);
   }
 }
 

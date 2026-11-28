@@ -12,8 +12,6 @@
 #define EventFilter_CTPPSRawToDigi_RawToDigiConverter
 
 #include "FWCore/ParameterSet/interface/ParameterSet.h"
-#include "DataFormats/Common/interface/DetSetVector.h"
-#include "DataFormats/Common/interface/DetSetVectorNew.h"
 
 #include "EventFilter/CTPPSRawToDigi/interface/VFATFrameCollection.h"
 
@@ -35,29 +33,29 @@ public:
   void run(const VFATFrameCollection &coll,
            const TotemDAQMapping &mapping,
            const TotemAnalysisMask &mask,
-           edm::DetSetVector<TotemRPDigi> &digi,
-           edm::DetSetVector<TotemVFATStatus> &status);
+           std::vector<TotemRPDigi> &digi,
+           std::vector<TotemVFATStatus> &status);
 
   /// Creates Diamond digi.
   void run(const VFATFrameCollection &coll,
            const TotemDAQMapping &mapping,
            const TotemAnalysisMask &mask,
-           edm::DetSetVector<CTPPSDiamondDigi> &digi,
-           edm::DetSetVector<TotemVFATStatus> &status);
+           std::vector<CTPPSDiamondDigi> &digi,
+           std::vector<TotemVFATStatus> &status);
 
   /// Creates Totem Timing digi.
   void run(const VFATFrameCollection &coll,
            const TotemDAQMapping &mapping,
            const TotemAnalysisMask &mask,
-           edm::DetSetVector<TotemTimingDigi> &digi,
-           edm::DetSetVector<TotemVFATStatus> &status);
+           std::vector<TotemTimingDigi> &digi,
+           std::vector<TotemVFATStatus> &status);
 
   /// Creates Totem T2 digi
   void run(const VFATFrameCollection &coll,
            const TotemDAQMapping &mapping,
            const TotemAnalysisMask &mask,
-           edmNew::DetSetVector<TotemT2Digi> &digi,
-           edm::DetSetVector<TotemVFATStatus> &status);
+           std::vector<TotemT2Digi> &digi,
+           std::vector<TotemVFATStatus> &status);
 
   /// Print error summaries.
   void printSummaries() const;

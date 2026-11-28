@@ -17,7 +17,6 @@
 #include "DQMServices/Core/interface/DQMEDAnalyzer.h"
 #include "DQMServices/Core/interface/DQMStore.h"
 
-#include "DataFormats/Common/interface/DetSetVector.h"
 #include "DataFormats/CTPPSDetId/interface/TotemRPDetId.h"
 #include "DataFormats/CTPPSDigi/interface/TotemRPDigi.h"
 #include "DataFormats/CTPPSDigi/interface/TotemVFATStatus.h"
@@ -46,12 +45,12 @@ protected:
 private:
   unsigned int verbosity;
 
-  edm::EDGetTokenT<edm::DetSetVector<TotemVFATStatus>> tokenStatus;
-  edm::EDGetTokenT<edm::DetSetVector<TotemRPDigi>> tokenDigi;
-  edm::EDGetTokenT<edm::DetSetVector<TotemRPCluster>> tokenCluster;
-  edm::EDGetTokenT<edm::DetSetVector<TotemRPRecHit>> tokenRecHit;
-  edm::EDGetTokenT<edm::DetSetVector<TotemRPUVPattern>> tokenUVPattern;
-  edm::EDGetTokenT<edm::DetSetVector<TotemRPLocalTrack>> tokenLocalTrack;
+  edm::EDGetTokenT<std::vector<TotemVFATStatus>> tokenStatus;
+  edm::EDGetTokenT<std::vector<TotemRPDigi>> tokenDigi;
+  edm::EDGetTokenT<std::vector<TotemRPCluster>> tokenCluster;
+  edm::EDGetTokenT<std::vector<TotemRPRecHit>> tokenRecHit;
+  edm::EDGetTokenT<std::vector<TotemRPUVPattern>> tokenUVPattern;
+  edm::EDGetTokenT<std::vector<TotemRPLocalTrack>> tokenLocalTrack;
 
   edm::ESGetToken<CTPPSGeometry, VeryForwardRealGeometryRecord> geometryToken_;
 
@@ -182,13 +181,13 @@ TotemRPDQMSource::TotemRPDQMSource(const edm::ParameterSet &ps)
       geometryToken_(esConsumes())
 
 {
-  tokenStatus = consumes<DetSetVector<TotemVFATStatus>>(ps.getUntrackedParameter<edm::InputTag>("tagStatus"));
+  tokenStatus = consumes<std::vector<TotemVFATStatus>>(ps.getUntrackedParameter<edm::InputTag>("tagStatus"));
 
-  tokenDigi = consumes<DetSetVector<TotemRPDigi>>(ps.getUntrackedParameter<edm::InputTag>("tagDigi"));
-  tokenCluster = consumes<edm::DetSetVector<TotemRPCluster>>(ps.getUntrackedParameter<edm::InputTag>("tagCluster"));
-  tokenRecHit = consumes<edm::DetSetVector<TotemRPRecHit>>(ps.getUntrackedParameter<edm::InputTag>("tagRecHit"));
-  tokenUVPattern = consumes<DetSetVector<TotemRPUVPattern>>(ps.getUntrackedParameter<edm::InputTag>("tagUVPattern"));
-  tokenLocalTrack = consumes<DetSetVector<TotemRPLocalTrack>>(ps.getUntrackedParameter<edm::InputTag>("tagLocalTrack"));
+  tokenDigi = consumes<std::vector<TotemRPDigi>>(ps.getUntrackedParameter<edm::InputTag>("tagDigi"));
+  tokenCluster = consumes<std::vector<TotemRPCluster>>(ps.getUntrackedParameter<edm::InputTag>("tagCluster"));
+  tokenRecHit = consumes<std::vector<TotemRPRecHit>>(ps.getUntrackedParameter<edm::InputTag>("tagRecHit"));
+  tokenUVPattern = consumes<std::vector<TotemRPUVPattern>>(ps.getUntrackedParameter<edm::InputTag>("tagUVPattern"));
+  tokenLocalTrack = consumes<std::vector<TotemRPLocalTrack>>(ps.getUntrackedParameter<edm::InputTag>("tagLocalTrack"));
 }
 
 //----------------------------------------------------------------------------------------------------
@@ -227,22 +226,22 @@ void TotemRPDQMSource::analyze(edm::Event const &event, edm::EventSetup const &e
   auto const &geometry = eventSetup.getData(geometryToken_);
 
   // get event data
-  Handle<DetSetVector<TotemVFATStatus>> status;
+  Handle<std::vector<TotemVFATStatus>> status;
   event.getByToken(tokenStatus, status);
 
-  Handle<DetSetVector<TotemRPDigi>> digi;
+  Handle<std::vector<TotemRPDigi>> digi;
   event.getByToken(tokenDigi, digi);
 
-  Handle<DetSetVector<TotemRPCluster>> digCluster;
+  Handle<std::vector<TotemRPCluster>> digCluster;
   event.getByToken(tokenCluster, digCluster);
 
-  Handle<DetSetVector<TotemRPRecHit>> hits;
+  Handle<std::vector<TotemRPRecHit>> hits;
   event.getByToken(tokenRecHit, hits);
 
-  Handle<DetSetVector<TotemRPUVPattern>> patterns;
+  Handle<std::vector<TotemRPUVPattern>> patterns;
   event.getByToken(tokenUVPattern, patterns);
 
-  Handle<DetSetVector<TotemRPLocalTrack>> tracks;
+  Handle<std::vector<TotemRPLocalTrack>> tracks;
   event.getByToken(tokenLocalTrack, tracks);
 
   // check validity
@@ -272,8 +271,8 @@ void TotemRPDQMSource::analyze(edm::Event const &event, edm::EventSetup const &e
   //------------------------------
   // Status Plots
 
-  for (auto &ds : *status) {
-    TotemRPDetId detId(ds.detId());
+  for (const auto& statusEntry : *status) {
+    TotemRPDetId detId(statusEntry.detId());
     unsigned int plNum = detId.plane();
     CTPPSDetId rpId = detId.rpId();
 
@@ -282,21 +281,19 @@ void TotemRPDQMSource::analyze(edm::Event const &event, edm::EventSetup const &e
       continue;
     auto &plots = it->second;
 
-    for (auto &s : ds) {
-      if (s.isMissing()) {
-        plots.vfat_problem->Fill(plNum, s.chipPosition());
-        plots.vfat_missing->Fill(plNum, s.chipPosition());
-      }
+    if (statusEntry.isMissing()) {
+      plots.vfat_problem->Fill(plNum, statusEntry.chipPosition());
+      plots.vfat_missing->Fill(plNum, statusEntry.chipPosition());
+    }
 
-      if (s.isECProgressError() || s.isBCProgressError()) {
-        plots.vfat_problem->Fill(plNum, s.chipPosition());
-        plots.vfat_ec_bc_error->Fill(plNum, s.chipPosition());
-      }
+    if (statusEntry.isECProgressError() || statusEntry.isBCProgressError()) {
+      plots.vfat_problem->Fill(plNum, statusEntry.chipPosition());
+      plots.vfat_ec_bc_error->Fill(plNum, statusEntry.chipPosition());
+    }
 
-      if (s.isIDMismatch() || s.isFootprintError() || s.isCRCError()) {
-        plots.vfat_problem->Fill(plNum, s.chipPosition());
-        plots.vfat_corruption->Fill(plNum, s.chipPosition());
-      }
+    if (statusEntry.isIDMismatch() || statusEntry.isFootprintError() || statusEntry.isCRCError()) {
+      plots.vfat_problem->Fill(plNum, statusEntry.chipPosition());
+      plots.vfat_corruption->Fill(plNum, statusEntry.chipPosition());
     }
   }
 
@@ -304,47 +301,47 @@ void TotemRPDQMSource::analyze(edm::Event const &event, edm::EventSetup const &e
   // Plane Plots
 
   // digi profile cumulative
-  for (DetSetVector<TotemRPDigi>::const_iterator it = digi->begin(); it != digi->end(); ++it) {
-    TotemRPDetId detId(it->detId());
+  for (const auto& rpDigi : *digi) {
+    TotemRPDetId detId(rpDigi.detId());
 
     auto plIt = planePlots.find(detId);
     if (plIt == planePlots.end())
       continue;
     auto &plots = plIt->second;
 
-    for (DetSet<TotemRPDigi>::const_iterator dit = it->begin(); dit != it->end(); ++dit)
-      plots.digi_profile_cumulative->Fill(dit->stripNumber());
+    plots.digi_profile_cumulative->Fill(rpDigi.stripNumber());
   }
 
   // cluster plots
-  for (DetSetVector<TotemRPCluster>::const_iterator it = digCluster->begin(); it != digCluster->end(); it++) {
-    TotemRPDetId detId(it->detId());
+  map<unsigned int, unsigned int> clustersPerPlane;
+  for (const auto& cluster : *digCluster)
+    ++clustersPerPlane[cluster.detId().rawId()];
+
+  for (const auto& [rawDetId, count] : clustersPerPlane) {
+    TotemRPDetId detId(rawDetId);
+    auto plIt = planePlots.find(detId);
+    if (plIt != planePlots.end())
+      plIt->second.hit_multiplicity->Fill(count);
+  }
+
+  for (const auto& cluster : *digCluster) {
+    TotemRPDetId detId(cluster.detId());
 
     auto plIt = planePlots.find(detId);
     if (plIt == planePlots.end())
       continue;
     auto &plots = plIt->second;
 
-    // hit multiplicity
-    plots.hit_multiplicity->Fill(it->size());
-
-    for (DetSet<TotemRPCluster>::const_iterator dit = it->begin(); dit != it->end(); ++dit) {
-      // profile cumulative
-      plots.cluster_profile_cumulative->Fill(dit->centerStripPosition());
-
-      // cluster size
-      plots.cluster_size->Fill(dit->numberOfStrips());
-    }
+    plots.cluster_profile_cumulative->Fill(cluster.centerStripPosition());
+    plots.cluster_size->Fill(cluster.numberOfStrips());
   }
 
   // plane efficiency plots
-  for (auto &ds : *tracks) {
-    CTPPSDetId rpId(ds.detId());
-
-    for (auto &ft : ds) {
+  for (const auto &ft : *tracks) {
       if (!ft.isValid())
         continue;
 
+      CTPPSDetId rpId(ft.detId());
       double rp_z = geometry.rpTranslation(rpId).z();
 
       for (unsigned int plNum = 0; plNum < 10; ++plNum) {
@@ -363,14 +360,13 @@ void TotemRPDQMSource::analyze(edm::Event const &event, edm::EventSetup const &e
         double ft_v = geometry.globalToLocal(plId, CTPPSGeometry::Vector(ft_x, ft_y, ft_z)).y();
 
         bool hasMatchingHit = false;
-        const auto &hit_ds_it = hits->find(plId);
-        if (hit_ds_it != hits->end()) {
-          for (const auto &h : *hit_ds_it) {
-            bool match = (fabs(ft_v - h.position()) < 2. * 0.066);
-            if (match) {
-              hasMatchingHit = true;
-              break;
-            }
+        for (const auto &h : *hits) {
+          if (h.detId() != plId)
+            continue;
+          bool match = (fabs(ft_v - h.position()) < 2. * 0.066);
+          if (match) {
+            hasMatchingHit = true;
+            break;
           }
         }
 
@@ -378,7 +374,6 @@ void TotemRPDQMSource::analyze(edm::Event const &event, edm::EventSetup const &e
         if (hasMatchingHit)
           plots.efficiency_num->Fill(ft_v);
       }
-    }
   }
 
   //------------------------------
@@ -388,11 +383,8 @@ void TotemRPDQMSource::analyze(edm::Event const &event, edm::EventSetup const &e
   map<unsigned int, set<unsigned int>> planes;
   map<unsigned int, set<unsigned int>> planes_u;
   map<unsigned int, set<unsigned int>> planes_v;
-  for (const auto &ds : *hits) {
-    if (ds.empty())
-      continue;
-
-    TotemRPDetId detId(ds.detId());
+  for (const auto &hit : *hits) {
+    TotemRPDetId detId(hit.detId());
     unsigned int planeNum = detId.plane();
     CTPPSDetId rpId = detId.rpId();
 
@@ -403,19 +395,11 @@ void TotemRPDQMSource::analyze(edm::Event const &event, edm::EventSetup const &e
       planes_v[rpId].insert(planeNum);
   }
 
-  for (const auto &ds : *status) {
-    bool activity = false;
-    for (const auto &s : ds) {
-      if (s.isNumberOfClustersSpecified() && s.numberOfClusters() > 0) {
-        activity = true;
-        break;
-      }
-    }
-
-    if (!activity)
+  for (const auto &s : *status) {
+    if (!s.isNumberOfClustersSpecified() || s.numberOfClusters() == 0)
       continue;
 
-    TotemRPDetId detId(ds.detId());
+    TotemRPDetId detId(s.detId());
     unsigned int planeNum = detId.plane();
     CTPPSDetId rpId = detId.rpId();
 
@@ -438,8 +422,8 @@ void TotemRPDQMSource::analyze(edm::Event const &event, edm::EventSetup const &e
     }
   }
 
-  for (DetSetVector<TotemRPCluster>::const_iterator it = digCluster->begin(); it != digCluster->end(); it++) {
-    TotemRPDetId detId(it->detId());
+  for (const auto& cluster : *digCluster) {
+    TotemRPDetId detId(cluster.detId());
     unsigned int planeNum = detId.plane();
     CTPPSDetId rpId = detId.rpId();
 
@@ -448,34 +432,27 @@ void TotemRPDQMSource::analyze(edm::Event const &event, edm::EventSetup const &e
       continue;
     auto &plots = plIt->second;
 
-    for (DetSet<TotemRPCluster>::const_iterator dit = it->begin(); dit != it->end(); ++dit)
-      plots.hit_plane_hist->Fill(planeNum, dit->centerStripPosition());
+    plots.hit_plane_hist->Fill(planeNum, cluster.centerStripPosition());
   }
 
   // recognized pattern histograms
-  for (auto &ds : *patterns) {
-    CTPPSDetId rpId(ds.detId());
+  std::map<unsigned int, std::pair<unsigned int, unsigned int>> patternCounts;
+  for (const auto &pattern : *patterns) {
+    auto &counts = patternCounts[pattern.detId().rawId()];
+    if (!pattern.fittable())
+      continue;
+    if (pattern.projection() == TotemRPUVPattern::projU)
+      ++counts.first;
+    else if (pattern.projection() == TotemRPUVPattern::projV)
+      ++counts.second;
+  }
 
-    auto plIt = potPlots.find(rpId);
+  for (const auto &rpAndCounts : patternCounts) {
+    auto plIt = potPlots.find(rpAndCounts.first);
     if (plIt == potPlots.end())
       continue;
-    auto &plots = plIt->second;
-
-    // count U and V patterns
-    unsigned int u = 0, v = 0;
-    for (auto &p : ds) {
-      if (!p.fittable())
-        continue;
-
-      if (p.projection() == TotemRPUVPattern::projU)
-        u++;
-
-      if (p.projection() == TotemRPUVPattern::projV)
-        v++;
-    }
-
-    plots.patterns_u->Fill(u);
-    plots.patterns_v->Fill(v);
+    plIt->second.patterns_u->Fill(rpAndCounts.second.first);
+    plIt->second.patterns_v->Fill(rpAndCounts.second.second);
   }
 
   // event-category histogram
@@ -488,21 +465,9 @@ void TotemRPDQMSource::analyze(edm::Event const &event, edm::EventSetup const &e
     unsigned int pl_v = planes_v[rpId].size();
 
     // process pattern data for this pot
-    const auto &rp_pat_it = patterns->find(rpId);
-
-    unsigned int pat_u = 0, pat_v = 0;
-    if (rp_pat_it != patterns->end()) {
-      for (auto &p : *rp_pat_it) {
-        if (!p.fittable())
-          continue;
-
-        if (p.projection() == TotemRPUVPattern::projU)
-          pat_u++;
-
-        if (p.projection() == TotemRPUVPattern::projV)
-          pat_v++;
-      }
-    }
+    const auto patternCount = patternCounts.find(rpId);
+    const unsigned int pat_u = patternCount == patternCounts.end() ? 0 : patternCount->second.first;
+    const unsigned int pat_v = patternCount == patternCounts.end() ? 0 : patternCount->second.second;
 
     // determine category
     signed int category = -1;
@@ -529,9 +494,8 @@ void TotemRPDQMSource::analyze(edm::Event const &event, edm::EventSetup const &e
   // RP track-fit plots
   set<unsigned int> rps_with_tracks;
 
-  for (auto &ds : *tracks) {
-    CTPPSDetId rpId(ds.detId());
-
+  for (auto &ft : *tracks) {
+    CTPPSDetId rpId(ft.detId());
     rps_with_tracks.insert(rpId);
 
     auto plIt = potPlots.find(rpId);
@@ -539,23 +503,18 @@ void TotemRPDQMSource::analyze(edm::Event const &event, edm::EventSetup const &e
       continue;
     auto &plots = plIt->second;
 
-    for (auto &ft : ds) {
       if (!ft.isValid())
         continue;
 
       // number of planes contributing to (valid) fits
       unsigned int n_pl_in_fit_u = 0, n_pl_in_fit_v = 0;
-      for (auto &hds : ft.hits()) {
-        TotemRPDetId plId(hds.detId());
+      for (const auto &hit : ft.hits()) {
+        TotemRPDetId plId(hit.detId());
         bool uProj = plId.isStripsCoordinateUDirection();
-
-        for (auto &h : hds) {
-          h.position();  // just to keep compiler silent
-          if (uProj)
-            n_pl_in_fit_u++;
-          else
-            n_pl_in_fit_v++;
-        }
+        if (uProj)
+          n_pl_in_fit_u++;
+        else
+          n_pl_in_fit_v++;
       }
 
       plots.h_planes_fit_u->Fill(n_pl_in_fit_u);
@@ -584,25 +543,20 @@ void TotemRPDQMSource::analyze(edm::Event const &event, edm::EventSetup const &e
 
       plots.track_u_profile->Fill(U);
       plots.track_v_profile->Fill(V);
-    }
   }
 
   // restore trigger-sector map from digis
   map<unsigned int, map<unsigned int, map<unsigned int, unsigned int>>>
       triggerSectorMap;  // [rpId, U/V flag, sector] --> number of planes
-  for (const auto &dp : *digi) {
-    TotemRPDetId plId(dp.detId());
+  set<pair<unsigned int, unsigned int>> planeSectors;
+  for (const auto &rpDigi : *digi)
+    planeSectors.emplace(rpDigi.detId(), rpDigi.stripNumber() / 32);
+
+  for (const auto &[detId, sector] : planeSectors) {
+    TotemRPDetId plId(detId);
     CTPPSDetId rpId = plId.rpId();
     unsigned int uvFlag = (plId.isStripsCoordinateUDirection()) ? 0 : 1;
-
-    set<unsigned int> sectors;
-    for (const auto &d : dp) {
-      unsigned int sector = d.stripNumber() / 32;
-      sectors.insert(sector);
-    }
-
-    for (const auto &sector : sectors)
-      triggerSectorMap[rpId][uvFlag][sector]++;
+    triggerSectorMap[rpId][uvFlag][sector]++;
   }
 
   for (auto &rpp : triggerSectorMap) {

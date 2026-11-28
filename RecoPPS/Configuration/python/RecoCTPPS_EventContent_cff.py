@@ -7,39 +7,39 @@ RecoCTPPSAOD = cms.PSet(
 
     # tracking strip
     'keep TotemFEDInfos_totemRPRawToDigi_*_*',
-    'keep TotemRPDigiedmDetSetVector_totemRPRawToDigi_*_*',
-    'keep TotemVFATStatusedmDetSetVector_totemRPRawToDigi_*_*',
-    'keep TotemRPClusteredmDetSetVector_totemRPClusterProducer_*_*',
-    'keep TotemRPRecHitedmDetSetVector_totemRPRecHitProducer_*_*',
-    'keep TotemRPUVPatternedmDetSetVector_totemRPUVPatternFinder_*_*',
-    'keep TotemRPLocalTrackedmDetSetVector_totemRPLocalTrackFitter_*_*',
+    'keep TotemRPDigi_totemRPRawToDigi_*_*',
+    'keep TotemVFATStatus_totemRPRawToDigi_*_*',
+    'keep TotemRPCluster_totemRPClusterProducer_*_*',
+    'keep TotemRPRecHit_totemRPRecHitProducer_*_*',
+    'keep TotemRPUVPattern_totemRPUVPatternFinder_*_*',
+    'keep TotemRPLocalTrack_totemRPLocalTrackFitter_*_*',
 
     # totem T2
     'keep TotemFEDInfos_totemT2Digis_*_*',
-    'keep TotemT2DigiedmNewDetSetVector_totemT2Digis_*_*',
-    'keep TotemVFATStatusedmDetSetVector_totemT2Digis_*_*',
+    'keep TotemT2Digi_totemT2Digis_*_*',
+    'keep TotemVFATStatus_totemT2Digis_*_*',
 
     # timing diamonds
     'keep TotemFEDInfos_ctppsDiamondRawToDigi_*_*',
-    'keep CTPPSDiamondDigiedmDetSetVector_ctppsDiamondRawToDigi_*_*',
-    'keep TotemVFATStatusedmDetSetVector_ctppsDiamondRawToDigi_*_*',
-    'keep CTPPSDiamondRecHitedmDetSetVector_ctppsDiamondRecHits_*_*',
-    'keep CTPPSDiamondLocalTrackedmDetSetVector_ctppsDiamondLocalTracks_*_*',
-    
+    'keep CTPPSDiamondDigi_ctppsDiamondRawToDigi_*_*',
+    'keep TotemVFATStatus_ctppsDiamondRawToDigi_*_*',
+    'keep CTPPSDiamondRecHits_ctppsDiamondRecHits_*_*',
+    'keep CTPPSDiamondLocalTracks_ctppsDiamondLocalTracks_*_*',
+
     #diamond sampic
-    'keep TotemTimingLocalTrackedmDetSetVector_diamondSampicLocalTracks_*_*',
+    'keep TotemTimingLocalTracks_diamondSampicLocalTracks_*_*',
 
     # TOTEM timing
-    'keep TotemTimingDigiedmDetSetVector_totemTimingRawToDigi_*_*',
-    'keep TotemTimingRecHitedmDetSetVector_totemTimingRecHits_*_*',
-    'keep TotemTimingLocalTrackedmDetSetVector_totemTimingLocalTracks_*_*',
+    'keep TotemTimingDigi_totemTimingRawToDigi_*_*',
+    'keep TotemTimingRecHits_totemTimingRecHits_*_*',
+    'keep TotemTimingLocalTracks_totemTimingLocalTracks_*_*',
 
     # tracking pixels
-    'keep CTPPSPixelDigiedmDetSetVector_ctppsPixelDigis_*_*',
-    'keep CTPPSPixelDataErroredmDetSetVector_ctppsPixelDigis_*_*',
-    'keep CTPPSPixelClusteredmDetSetVector_ctppsPixelClusters_*_*',
-    'keep CTPPSPixelRecHitedmDetSetVector_ctppsPixelRecHits_*_*',
-    'keep CTPPSPixelLocalTrackedmDetSetVector_ctppsPixelLocalTracks_*_*',
+    'keep CTPPSPixelDigi_ctppsPixelDigis_*_*',
+    'keep CTPPSPixelDataError_ctppsPixelDigis_*_*',
+    'keep CTPPSPixelCluster_ctppsPixelClusters_*_*',
+    'keep CTPPSPixelRecHits_ctppsPixelRecHits_*_*',
+    'keep CTPPSPixelLocalTracks_ctppsPixelLocalTracks_*_*',
 
     # CTPPS common
     'keep CTPPSLocalTrackLites_ctppsLocalTrackLiteProducer_*_*',

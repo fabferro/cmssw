@@ -10,8 +10,12 @@
 #ifndef DataFormats_CTPPSReco_TotemRPLocalTrack
 #define DataFormats_CTPPSReco_TotemRPLocalTrack
 
-#include "DataFormats/Common/interface/DetSetVector.h"
+#include <cstdint>
+
+#include "DataFormats/CTPPSDetId/interface/CTPPSDetId.h"
 #include "DataFormats/CTPPSReco/interface/TotemRPRecHit.h"
+
+#include <vector>
 
 #include "TVector3.h"
 #include "TMatrixD.h"
@@ -64,7 +68,7 @@ namespace io_v1 {
     ///< covariance matrix size
     static const int covarianceSize = dimension * dimension;
 
-    TotemRPLocalTrack() : z0_(0), chiSquared_(0), valid_(false) {}
+    TotemRPLocalTrack() : detid_(0), z0_(0), chiSquared_(0), valid_(false) {}
 
     TotemRPLocalTrack(double z0,
                       const TVectorD &track_params_vector,
@@ -73,10 +77,11 @@ namespace io_v1 {
 
     virtual ~TotemRPLocalTrack() {}
 
-    inline const edm::DetSetVector<FittedRecHit> &hits() const { return track_hits_vector_; }
-    inline void addHit(unsigned int detId, const FittedRecHit &hit) {
-      track_hits_vector_.find_or_insert(detId).push_back(hit);
-    }
+    inline void setDetId(CTPPSDetId detid) { detid_ = detid.rawId(); }
+    inline CTPPSDetId detId() const { return CTPPSDetId(detid_); }
+
+    inline const std::vector<FittedRecHit> &hits() const { return track_hits_vector_; }
+    inline void addHit(const FittedRecHit &hit) { track_hits_vector_.push_back(hit); }
 
     inline double x0() const { return track_params_vector_[0]; }
     inline double x0Sigma() const { return sqrt(CovarianceMatrixElement(0, 0)); }
@@ -132,13 +137,15 @@ namespace io_v1 {
     friend bool operator<(const TotemRPLocalTrack &l, const TotemRPLocalTrack &r);
 
   private:
+    uint32_t detid_;
+
     inline const double &CovarianceMatrixElement(int i, int j) const {
       return par_covariance_matrix_[i * dimension + j];
     }
 
     inline double &CovarianceMatrixElement(int i, int j) { return par_covariance_matrix_[i * dimension + j]; }
 
-    edm::DetSetVector<FittedRecHit> track_hits_vector_;
+    std::vector<FittedRecHit> track_hits_vector_;
 
     /// track parameters: (x0, y0, tx, ty); x = x0 + tx*(z-z0) ...
     double track_params_vector_[dimension];

@@ -190,8 +190,8 @@ void RawToDigiConverter::runCommon(const VFATFrameCollection &input,
 void RawToDigiConverter::run(const VFATFrameCollection &input,
                              const TotemDAQMapping &mapping,
                              const TotemAnalysisMask &analysisMask,
-                             DetSetVector<TotemRPDigi> &rpData,
-                             DetSetVector<TotemVFATStatus> &finalStatus) {
+                             std::vector<TotemRPDigi> &rpData,
+                             std::vector<TotemVFATStatus> &finalStatus) {
   // structure merging vfat frame data with the mapping
   map<TotemFramePosition, Record> records;
 
@@ -206,6 +206,7 @@ void RawToDigiConverter::run(const VFATFrameCollection &input,
     TotemRPDetId chipId(record.info->symbolicID.symbolicID);
     uint8_t chipPosition = chipId.chip();
     TotemRPDetId detId = chipId.planeId();
+    record.status.setDetId(detId.rawId());
 
     // update chipPosition in status
     record.status.setChipPosition(chipPosition);
@@ -233,23 +234,21 @@ void RawToDigiConverter::run(const VFATFrameCollection &input,
       for (auto ch : activeChannels) {
         // skip masked channels
         if (!anMa.fullMask && anMa.maskedChannels.find(ch) == anMa.maskedChannels.end()) {
-          DetSet<TotemRPDigi> &digiDetSet = rpData.find_or_insert(detId);
-          digiDetSet.emplace_back(offset + ch);
+          rpData.emplace_back(offset + ch, detId.rawId());
         }
       }
     }
 
     // save status
-    DetSet<TotemVFATStatus> &statusDetSet = finalStatus.find_or_insert(detId);
-    statusDetSet.push_back(record.status);
+    finalStatus.push_back(record.status);
   }
 }
 
 void RawToDigiConverter::run(const VFATFrameCollection &coll,
                              const TotemDAQMapping &mapping,
                              const TotemAnalysisMask &mask,
-                             edm::DetSetVector<CTPPSDiamondDigi> &digi,
-                             edm::DetSetVector<TotemVFATStatus> &status) {
+                             std::vector<CTPPSDiamondDigi> &digi,
+                             std::vector<TotemVFATStatus> &status) {
   // structure merging vfat frame data with the mapping
   map<TotemFramePosition, Record> records;
 
@@ -262,31 +261,31 @@ void RawToDigiConverter::run(const VFATFrameCollection &coll,
 
     // calculate ids
     CTPPSDiamondDetId detId(record.info->symbolicID.symbolicID);
+    record.status.setDetId(detId.rawId());
 
     if (record.status.isOK()) {
       // update Event Counter in status
       record.status.setEC(record.frame->getEC() & 0xFF);
 
       // create the digi
-      DetSet<CTPPSDiamondDigi> &digiDetSet = digi.find_or_insert(detId);
-      digiDetSet.emplace_back(pps::diamond::vfat::getLeadingEdgeTime(*record.frame),
-                              pps::diamond::vfat::getTrailingEdgeTime(*record.frame),
-                              pps::diamond::vfat::getThresholdVoltage(*record.frame),
-                              pps::diamond::vfat::getMultihit(*record.frame),
-                              pps::diamond::vfat::getHptdcErrorFlag(*record.frame));
+      digi.emplace_back(pps::diamond::vfat::getLeadingEdgeTime(*record.frame),
+            pps::diamond::vfat::getTrailingEdgeTime(*record.frame),
+            pps::diamond::vfat::getThresholdVoltage(*record.frame),
+            pps::diamond::vfat::getMultihit(*record.frame),
+            pps::diamond::vfat::getHptdcErrorFlag(*record.frame),
+            detId.rawId());
     }
 
     // save status
-    DetSet<TotemVFATStatus> &statusDetSet = status.find_or_insert(detId);
-    statusDetSet.push_back(record.status);
+    status.push_back(record.status);
   }
 }
 
 void RawToDigiConverter::run(const VFATFrameCollection &coll,
                              const TotemDAQMapping &mapping,
                              const TotemAnalysisMask &mask,
-                             edm::DetSetVector<TotemTimingDigi> &digi,
-                             edm::DetSetVector<TotemVFATStatus> &status) {
+                             std::vector<TotemTimingDigi> &digi,
+                             std::vector<TotemVFATStatus> &status) {
   // structure merging vfat frame data with the mapping
   map<TotemFramePosition, Record> records;
 
@@ -382,8 +381,8 @@ void RawToDigiConverter::run(const VFATFrameCollection &coll,
             detId.setChannel(HWchannel);
           }
 
-          DetSet<TotemTimingDigi> &digiDetSet = digi.find_or_insert(detId);
-          digiDetSet.push_back(digiTmp);
+          digiTmp.setDetId(detId.rawId());
+          digi.push_back(std::move(digiTmp));
         }
       }
     }
@@ -393,8 +392,8 @@ void RawToDigiConverter::run(const VFATFrameCollection &coll,
 void RawToDigiConverter::run(const VFATFrameCollection &coll,
                              const TotemDAQMapping &mapping,
                              const TotemAnalysisMask &mask,
-                             edmNew::DetSetVector<TotemT2Digi> &digi,
-                             edm::DetSetVector<TotemVFATStatus> &status) {
+                             std::vector<TotemT2Digi> &digi,
+                             std::vector<TotemVFATStatus> &status) {
   // structure merging vfat frame data with the mapping
   map<TotemFramePosition, Record> records;
 
@@ -413,6 +412,7 @@ void RawToDigiConverter::run(const VFATFrameCollection &coll,
     allT2++;
     // calculate ids
     TotemT2DetId detId(record.info->symbolicID.symbolicID);
+    record.status.setDetId(detId.rawId());
 
     if (record.status.isOK()) {
       // update Event Counter in status
@@ -435,12 +435,12 @@ void RawToDigiConverter::run(const VFATFrameCollection &coll,
         if (const uint16_t hw_id = totem::nt2::vfat::newChannelId(*record.frame, frame_id) >> T2shiftOld;
             hw_id == record.info->hwID) {  // only unpack the payload associated to this hardware ID
           // create the digi
-          edmNew::DetSetVector<TotemT2Digi>::FastFiller(digi, detId)
-              .emplace_back(hw_id,
-                            totem::nt2::vfat::channelMarker(*record.frame, frame_id),
-                            totem::nt2::vfat::leadingEdgeTime(*record.frame, frame_id),
-                            totem::nt2::vfat::trailingEdgeTime(*record.frame, frame_id),
-                            totem::nt2::vfat::statusMarker(*record.frame));
+            digi.emplace_back(hw_id,
+                    totem::nt2::vfat::channelMarker(*record.frame, frame_id),
+                    totem::nt2::vfat::leadingEdgeTime(*record.frame, frame_id),
+                    totem::nt2::vfat::trailingEdgeTime(*record.frame, frame_id),
+                    totem::nt2::vfat::statusMarker(*record.frame),
+                    detId.rawId());
           foundT2++;
         } else {
           if (verbosity > 2)
@@ -458,8 +458,7 @@ void RawToDigiConverter::run(const VFATFrameCollection &coll,
     }
 
     // save status
-    DetSet<TotemVFATStatus> &statusDetSet = status.find_or_insert(detId);
-    statusDetSet.push_back(record.status);
+    status.push_back(record.status);
   }
   if (verbosity > 1)
     LogWarning("Totem") << "RawToDigiConverter:: VFAT frames per event, total/good/matched the xml mapping"

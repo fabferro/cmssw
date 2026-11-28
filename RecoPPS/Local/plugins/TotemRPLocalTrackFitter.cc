@@ -17,7 +17,6 @@
 #include "FWCore/Framework/interface/ESWatcher.h"
 #include "FWCore/Utilities/interface/ESGetToken.h"
 
-#include "DataFormats/Common/interface/DetSetVector.h"
 #include "DataFormats/CTPPSReco/interface/TotemRPRecHit.h"
 #include "DataFormats/CTPPSReco/interface/TotemRPUVPattern.h"
 #include "DataFormats/CTPPSReco/interface/TotemRPLocalTrack.h"
@@ -26,6 +25,9 @@
 #include "Geometry/VeryForwardGeometryBuilder/interface/CTPPSGeometry.h"
 
 #include "RecoPPS/Local/interface/TotemRPLocalTrackFitterAlgorithm.h"
+
+#include <map>
+#include <vector>
 
 //----------------------------------------------------------------------------------------------------
 
@@ -47,7 +49,7 @@ private:
   /// Selection of the pattern-recognition module.
   edm::InputTag tagUVPattern;
 
-  edm::EDGetTokenT<edm::DetSetVector<TotemRPUVPattern>> patternCollectionToken;
+  edm::EDGetTokenT<std::vector<TotemRPUVPattern>> patternCollectionToken;
   edm::ESGetToken<CTPPSGeometry, VeryForwardRealGeometryRecord> geometryToken;
 
   /// A watcher to detect geometry changes.
@@ -68,10 +70,10 @@ using namespace edm;
 TotemRPLocalTrackFitter::TotemRPLocalTrackFitter(const edm::ParameterSet &conf)
     : verbosity_(conf.getParameter<int>("verbosity")), fitter_(conf) {
   tagUVPattern = conf.getParameter<edm::InputTag>("tagUVPattern");
-  patternCollectionToken = consumes<DetSetVector<TotemRPUVPattern>>(tagUVPattern);
+  patternCollectionToken = consumes<std::vector<TotemRPUVPattern>>(tagUVPattern);
   geometryToken = esConsumes<CTPPSGeometry, VeryForwardRealGeometryRecord>();
 
-  produces<DetSetVector<TotemRPLocalTrack>>();
+  produces<std::vector<TotemRPLocalTrack>>();
 }
 
 //----------------------------------------------------------------------------------------------------
@@ -87,14 +89,18 @@ void TotemRPLocalTrackFitter::produce(edm::Event &e, const edm::EventSetup &setu
     fitter_.reset();
 
   // get input
-  edm::Handle<DetSetVector<TotemRPUVPattern>> input;
+  edm::Handle<std::vector<TotemRPUVPattern>> input;
   e.getByToken(patternCollectionToken, input);
 
-  // run fit for each RP
-  DetSetVector<TotemRPLocalTrack> output;
+  std::map<unsigned int, std::vector<TotemRPUVPattern>> patternsByRP;
+  for (const auto &pattern : *input)
+    patternsByRP[pattern.detId().rawId()].push_back(pattern);
 
-  for (const auto &rpv : *input) {
-    CTPPSDetId rpId(rpv.detId());
+  // run fit for each RP
+  std::vector<TotemRPLocalTrack> output;
+
+  for (const auto &[rpRawId, rpv] : patternsByRP) {
+    CTPPSDetId rpId(rpRawId);
 
     // is U-V association unique?
     unsigned int n_U = 0, n_V = 0;
@@ -139,32 +145,22 @@ void TotemRPLocalTrackFitter::produce(edm::Event &e, const edm::EventSetup &setu
       continue;
 
     // combine U and V hits
-    DetSetVector<TotemRPRecHit> hits;
-    for (auto &ids : rpv[idx_U].hits()) {
-      auto &ods = hits.find_or_insert(ids.detId());
-      for (auto &h : ids)
-        ods.push_back(h);
-    }
+    std::vector<TotemRPRecHit> hits;
+    hits.insert(hits.end(), rpv[idx_U].hits().begin(), rpv[idx_U].hits().end());
 
-    for (auto &ids : rpv[idx_V].hits()) {
-      auto &ods = hits.find_or_insert(ids.detId());
-      for (auto &h : ids)
-        ods.push_back(h);
-    }
+    hits.insert(hits.end(), rpv[idx_V].hits().begin(), rpv[idx_V].hits().end());
 
     // run fit
     double z0 = geometry->rpTranslation(rpId).z();
 
     TotemRPLocalTrack track;
     fitter_.fitTrack(hits, z0, *geometry, track);
-
-    DetSet<TotemRPLocalTrack> &ds = output.find_or_insert(rpId);
-    ds.push_back(track);
+    track.setDetId(rpId);
+    output.emplace_back(std::move(track));
 
     if (verbosity_ > 5) {
       unsigned int n_hits = 0;
-      for (auto &hds : track.hits())
-        n_hits += hds.size();
+      n_hits = track.hits().size();
 
       LogVerbatim("TotemRPLocalTrackFitter")
           << "    track in RP " << rpId << ": valid = " << track.isValid() << ", hits = " << n_hits;
@@ -172,7 +168,7 @@ void TotemRPLocalTrackFitter::produce(edm::Event &e, const edm::EventSetup &setu
   }
 
   // save results
-  e.put(make_unique<DetSetVector<TotemRPLocalTrack>>(output));
+  e.put(make_unique<std::vector<TotemRPLocalTrack>>(std::move(output)));
 }
 
 //----------------------------------------------------------------------------------------------------

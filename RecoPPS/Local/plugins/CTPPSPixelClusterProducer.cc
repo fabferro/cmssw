@@ -4,6 +4,7 @@
  *
  **********************************************************************/
 
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -16,8 +17,6 @@
 #include "DataFormats/CTPPSDetId/interface/CTPPSPixelDetId.h"
 #include "DataFormats/CTPPSDigi/interface/CTPPSPixelDigi.h"
 #include "DataFormats/CTPPSReco/interface/CTPPSPixelCluster.h"
-#include "DataFormats/Common/interface/DetSet.h"
-#include "DataFormats/Common/interface/DetSetVector.h"
 #include "DataFormats/Common/interface/Handle.h"
 #include "DataFormats/DetId/interface/DetId.h"
 #include "FWCore/Framework/interface/ESHandle.h"
@@ -44,22 +43,22 @@ public:
   static void fillDescriptions(edm::ConfigurationDescriptions &descriptions);
 
 private:
-  const edm::EDGetTokenT<edm::DetSetVector<CTPPSPixelDigi>> tokenCTPPSPixelDigi_;
-  const edm::EDPutTokenT<edm::DetSetVector<CTPPSPixelCluster>> tokenCTPPSPixelCluster_;
+  const edm::EDGetTokenT<std::vector<CTPPSPixelDigi>> tokenCTPPSPixelDigi_;
+  const edm::EDPutTokenT<std::vector<CTPPSPixelCluster>> tokenCTPPSPixelCluster_;
   const edm::ESGetToken<CTPPSPixelAnalysisMask, CTPPSPixelAnalysisMaskRcd> tokenCTPPSPixelAnalysisMask_;
   const edm::ESGetToken<CTPPSPixelGainCalibrations, CTPPSPixelGainCalibrationsRcd> tokenGainCalib_;
   const int verbosity_;
   RPixDetClusterizer clusterizer_;
 
-  void run(const edm::DetSetVector<CTPPSPixelDigi> &input,
-           edm::DetSetVector<CTPPSPixelCluster> &output,
+  void run(const std::vector<CTPPSPixelDigi> &input,
+           std::vector<CTPPSPixelCluster> &output,
            const CTPPSPixelAnalysisMask &mask,
            const CTPPSPixelGainCalibrations &gainCalibration);
 };
 
 CTPPSPixelClusterProducer::CTPPSPixelClusterProducer(const edm::ParameterSet &conf)
-    : tokenCTPPSPixelDigi_(consumes<edm::DetSetVector<CTPPSPixelDigi>>(conf.getParameter<edm::InputTag>("tag"))),
-      tokenCTPPSPixelCluster_(produces()),
+    : tokenCTPPSPixelDigi_(consumes<std::vector<CTPPSPixelDigi>>(conf.getParameter<edm::InputTag>("tag"))),
+      tokenCTPPSPixelCluster_(produces<std::vector<CTPPSPixelCluster>>()),
       tokenCTPPSPixelAnalysisMask_(esConsumes()),
       tokenGainCalib_(esConsumes()),
       verbosity_(conf.getUntrackedParameter<int>("RPixVerbosity")),
@@ -80,9 +79,9 @@ void CTPPSPixelClusterProducer::fillDescriptions(edm::ConfigurationDescriptions 
 
 void CTPPSPixelClusterProducer::produce(edm::Event &event, const edm::EventSetup &setup) {
   // get inputs
-  edm::DetSetVector<CTPPSPixelDigi> const &rpd = event.get(tokenCTPPSPixelDigi_);
+  const auto &rpd = event.get(tokenCTPPSPixelDigi_);
 
-  edm::DetSetVector<CTPPSPixelCluster> output;
+  std::vector<CTPPSPixelCluster> output;
 
   if (not rpd.empty()) {
     // get analysis mask to mask channels
@@ -97,21 +96,29 @@ void CTPPSPixelClusterProducer::produce(edm::Event &event, const edm::EventSetup
   event.emplace(tokenCTPPSPixelCluster_, std::move(output));
 }
 
-void CTPPSPixelClusterProducer::run(const edm::DetSetVector<CTPPSPixelDigi> &input,
-                                    edm::DetSetVector<CTPPSPixelCluster> &output,
+void CTPPSPixelClusterProducer::run(const std::vector<CTPPSPixelDigi> &input,
+                                    std::vector<CTPPSPixelCluster> &output,
                                     const CTPPSPixelAnalysisMask &mask,
                                     const CTPPSPixelGainCalibrations &gainCalibration) {
-  for (const auto &ds_digi : input) {
-    edm::DetSet<CTPPSPixelCluster> &ds_cluster = output.find_or_insert(ds_digi.id);
-    clusterizer_.buildClusters(ds_digi.id, ds_digi.data, ds_cluster.data, &gainCalibration, &mask);
+  std::map<uint32_t, std::vector<CTPPSPixelDigi>> digisByDetId;
+  for (const auto &digi : input)
+    digisByDetId[digi.detId()].push_back(digi);
+
+  for (const auto &detDigis : digisByDetId) {
+    std::vector<CTPPSPixelCluster> clusters;
+    clusterizer_.buildClusters(detDigis.first, detDigis.second, clusters, &gainCalibration, &mask);
 
     if (verbosity_) {
       unsigned int cluN = 0;
-      for (std::vector<CTPPSPixelCluster>::iterator iit = ds_cluster.data.begin(); iit != ds_cluster.data.end();
-           iit++) {
-        edm::LogInfo("CTPPSPixelClusterProducer") << "Cluster " << ++cluN << " avg row " << (*iit).avg_row()
-                                                  << " avg col " << (*iit).avg_col() << " ADC.size " << (*iit).size();
+      for (const auto &cluster : clusters) {
+        edm::LogInfo("CTPPSPixelClusterProducer") << "Cluster " << ++cluN << " avg row " << cluster.avg_row()
+                                                  << " avg col " << cluster.avg_col() << " ADC.size " << cluster.size();
       }
+    }
+
+    for (auto &cluster : clusters) {
+      cluster.setDetId(CTPPSPixelDetId(detDigis.first));
+      output.emplace_back(std::move(cluster));
     }
   }
 }

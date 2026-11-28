@@ -9,9 +9,12 @@
 #ifndef DataFormats_CTPPSReco_TotemRPUVPattern
 #define DataFormats_CTPPSReco_TotemRPUVPattern
 
-#include "DataFormats/Common/interface/DetSet.h"
-#include "DataFormats/Common/interface/DetSetVector.h"
+#include <cstdint>
+
+#include "DataFormats/CTPPSDetId/interface/CTPPSDetId.h"
 #include "DataFormats/CTPPSReco/interface/TotemRPRecHit.h"
+
+#include <vector>
 
 /**
  *\brief A linear pattern in U or V projection.
@@ -25,7 +28,10 @@ namespace io_v1 {
   public:
     enum ProjectionType { projInvalid, projU, projV };
 
-    TotemRPUVPattern() : projection_(projInvalid), a_(0.), b_(0.), w_(0.), fittable_(false) {}
+    TotemRPUVPattern() : detid_(0), projection_(projInvalid), a_(0.), b_(0.), w_(0.), fittable_(false) {}
+
+    void setDetId(CTPPSDetId detid) { detid_ = detid.rawId(); }
+    CTPPSDetId detId() const { return CTPPSDetId(detid_); }
 
     ProjectionType projection() const { return projection_; }
     void setProjection(ProjectionType type) { projection_ = type; }
@@ -42,20 +48,21 @@ namespace io_v1 {
     bool fittable() const { return fittable_; }
     void setFittable(bool fittable) { fittable_ = fittable; }
 
-    void addHit(edm::det_id_type detId, const TotemRPRecHit &hit) { hits_.find_or_insert(detId).push_back(hit); }
+    void addHit(const TotemRPRecHit &hit) { hits_.push_back(hit); }
 
-    const edm::DetSetVector<TotemRPRecHit> &hits() const { return hits_; }
+    const std::vector<TotemRPRecHit> &hits() const { return hits_; }
 
     friend bool operator<(const TotemRPUVPattern &l, const TotemRPUVPattern &r);
 
   private:
+    uint32_t detid_;
     ProjectionType projection_;  ///< projection
     double a_;                   ///< slope in rad
     double b_;                   ///< intercept in mm
     double w_;                   ///< weight
     bool fittable_;              ///< whether this pattern is worth including in track fits
 
-    edm::DetSetVector<TotemRPRecHit> hits_;  ///< hits associated with the pattern
+    std::vector<TotemRPRecHit> hits_;  ///< hits associated with the pattern
   };
 
   //----------------------------------------------------------------------------------------------------
