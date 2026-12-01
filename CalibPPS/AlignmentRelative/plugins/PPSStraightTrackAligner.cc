@@ -20,7 +20,6 @@
 #include "Geometry/Records/interface/VeryForwardRealGeometryRecord.h"
 #include "Geometry/VeryForwardGeometryBuilder/interface/CTPPSGeometry.h"
 
-#include "DataFormats/Common/interface/DetSetVector.h"
 #include "DataFormats/CTPPSReco/interface/TotemRPRecHit.h"
 #include "DataFormats/CTPPSReco/interface/TotemRPUVPattern.h"
 #include "DataFormats/CTPPSReco/interface/CTPPSDiamondRecHit.h"
@@ -43,10 +42,10 @@ private:
   edm::InputTag tagPixelHits_;
   edm::InputTag tagPixelLocalTracks_;
 
-  edm::EDGetTokenT<edm::DetSetVector<TotemRPUVPattern>> tokenUVPatternsStrip_;
-  edm::EDGetTokenT<edm::DetSetVector<CTPPSDiamondRecHit>> tokenDiamondHits_;
-  edm::EDGetTokenT<edm::DetSetVector<CTPPSPixelRecHit>> tokenPixelHits_;
-  edm::EDGetTokenT<edm::DetSetVector<CTPPSPixelLocalTrack>> tokenPixelLocalTracks_;
+  edm::EDGetTokenT<std::vector<TotemRPUVPattern>> tokenUVPatternsStrip_;
+  edm::EDGetTokenT<std::vector<CTPPSDiamondRecHit>> tokenDiamondHits_;
+  edm::EDGetTokenT<std::vector<CTPPSPixelRecHit>> tokenPixelHits_;
+  edm::EDGetTokenT<std::vector<CTPPSPixelLocalTrack>> tokenPixelLocalTracks_;
 
   edm::ESWatcher<VeryForwardRealGeometryRecord> geometryWatcher_;
 
@@ -75,10 +74,10 @@ PPSStraightTrackAligner::PPSStraightTrackAligner(const ParameterSet &ps)
       tagPixelHits_(ps.getParameter<edm::InputTag>("tagPixelHits")),
       tagPixelLocalTracks_(ps.getParameter<edm::InputTag>("tagPixelLocalTracks")),
 
-      tokenUVPatternsStrip_(consumes<DetSetVector<TotemRPUVPattern>>(tagUVPatternsStrip_)),
-      tokenDiamondHits_(consumes<DetSetVector<CTPPSDiamondRecHit>>(tagDiamondHits_)),
-      tokenPixelHits_(consumes<DetSetVector<CTPPSPixelRecHit>>(tagPixelHits_)),
-      tokenPixelLocalTracks_(consumes<DetSetVector<CTPPSPixelLocalTrack>>(tagPixelLocalTracks_)),
+      tokenUVPatternsStrip_(consumes<std::vector<TotemRPUVPattern>>(tagUVPatternsStrip_)),
+      tokenDiamondHits_(consumes<std::vector<CTPPSDiamondRecHit>>(tagDiamondHits_)),
+      tokenPixelHits_(consumes<std::vector<CTPPSPixelRecHit>>(tagPixelHits_)),
+      tokenPixelLocalTracks_(consumes<std::vector<CTPPSPixelLocalTrack>>(tagPixelLocalTracks_)),
 
       esTokenRealGeometry_(esConsumes()),
       esTokenMisalignedGeometry_(esConsumes()),
@@ -112,33 +111,33 @@ void PPSStraightTrackAligner::analyze(const edm::Event &event, const edm::EventS
   }
 
   // get input
-  DetSetVector<TotemRPUVPattern> defaultStripUVPatterns;
-  const DetSetVector<TotemRPUVPattern> *pStripUVPatterns = &defaultStripUVPatterns;
-  Handle<DetSetVector<TotemRPUVPattern>> inputStripUVPatterns;
+  vector<TotemRPUVPattern> defaultStripUVPatterns;
+  const vector<TotemRPUVPattern> *pStripUVPatterns = &defaultStripUVPatterns;
+  Handle<vector<TotemRPUVPattern>> inputStripUVPatterns;
   if (!tagUVPatternsStrip_.label().empty()) {
     event.getByToken(tokenUVPatternsStrip_, inputStripUVPatterns);
     pStripUVPatterns = &(*inputStripUVPatterns);
   }
 
-  DetSetVector<CTPPSDiamondRecHit> defaultDiamondHits;
-  const DetSetVector<CTPPSDiamondRecHit> *pDiamondHits = &defaultDiamondHits;
-  Handle<DetSetVector<CTPPSDiamondRecHit>> inputDiamondHits;
+  vector<CTPPSDiamondRecHit> defaultDiamondHits;
+  const vector<CTPPSDiamondRecHit> *pDiamondHits = &defaultDiamondHits;
+  Handle<vector<CTPPSDiamondRecHit>> inputDiamondHits;
   if (!tagDiamondHits_.label().empty()) {
     event.getByToken(tokenDiamondHits_, inputDiamondHits);
     pDiamondHits = &(*inputDiamondHits);
   }
 
-  DetSetVector<CTPPSPixelRecHit> defaultPixelHits;
-  const DetSetVector<CTPPSPixelRecHit> *pPixelHits = &defaultPixelHits;
-  Handle<DetSetVector<CTPPSPixelRecHit>> inputPixelHits;
+  vector<CTPPSPixelRecHit> defaultPixelHits;
+  const vector<CTPPSPixelRecHit> *pPixelHits = &defaultPixelHits;
+  Handle<vector<CTPPSPixelRecHit>> inputPixelHits;
   if (!tagPixelHits_.label().empty()) {
     event.getByToken(tokenPixelHits_, inputPixelHits);
     pPixelHits = &(*inputPixelHits);
   }
 
-  DetSetVector<CTPPSPixelLocalTrack> defaultPixelLocalTracks;
-  const DetSetVector<CTPPSPixelLocalTrack> *pPixelLocalTracks = &defaultPixelLocalTracks;
-  Handle<DetSetVector<CTPPSPixelLocalTrack>> inputPixelLocalTracks;
+  vector<CTPPSPixelLocalTrack> defaultPixelLocalTracks;
+  const vector<CTPPSPixelLocalTrack> *pPixelLocalTracks = &defaultPixelLocalTracks;
+  Handle<vector<CTPPSPixelLocalTrack>> inputPixelLocalTracks;
   if (!tagPixelLocalTracks_.label().empty()) {
     event.getByToken(tokenPixelLocalTracks_, inputPixelLocalTracks);
     pPixelLocalTracks = &(*inputPixelLocalTracks);

@@ -21,11 +21,14 @@
 
 #include "DataFormats/CTPPSDetId/interface/CTPPSDetId.h"
 #include "DataFormats/CTPPSDetId/interface/CTPPSDiamondDetId.h"
+#include "DataFormats/CTPPSDetId/interface/CTPPSPixelDetId.h"
+#include "DataFormats/CTPPSDetId/interface/TotemRPDetId.h"
 
-#include "DataFormats/Common/interface/DetSetVector.h"
 #include "DataFormats/CTPPSReco/interface/TotemRPRecHit.h"
 #include "DataFormats/CTPPSReco/interface/CTPPSDiamondRecHit.h"
 #include "DataFormats/CTPPSReco/interface/CTPPSPixelRecHit.h"
+
+#include <vector>
 
 #include "Geometry/VeryForwardRPTopology/interface/RPTopology.h"
 #include "Geometry/VeryForwardGeometryBuilder/interface/CTPPSGeometry.h"
@@ -103,9 +106,9 @@ protected:
   void GenerateTrack(unsigned int pi,
                      CLHEP::HepRandomEngine &rndEng,
                      HepMC::GenEvent *gEv,
-                     std::unique_ptr<edm::DetSetVector<TotemRPRecHit>> &stripHitColl,
-                     std::unique_ptr<edm::DetSetVector<CTPPSDiamondRecHit>> &diamondHitColl,
-                     std::unique_ptr<edm::DetSetVector<CTPPSPixelRecHit>> &pixelHitColl,
+                     std::unique_ptr<std::vector<TotemRPRecHit>> &stripHitColl,
+                     std::unique_ptr<std::vector<CTPPSDiamondRecHit>> &diamondHitColl,
+                     std::unique_ptr<std::vector<CTPPSPixelRecHit>> &pixelHitColl,
                      const CTPPSGeometry &geometry);
 
   //---------- framework methods ----------
@@ -216,9 +219,9 @@ PPSFastLocalSimulation::PPSFastLocalSimulation(const edm::ParameterSet &ps)
     produces<HepMCProduct>();
 
   if (makeHits_) {
-    produces<DetSetVector<TotemRPRecHit>>();
-    produces<DetSetVector<CTPPSDiamondRecHit>>();
-    produces<DetSetVector<CTPPSPixelRecHit>>();
+    produces<std::vector<TotemRPRecHit>>();
+    produces<std::vector<CTPPSDiamondRecHit>>();
+    produces<std::vector<CTPPSPixelRecHit>>();
   }
 }
 
@@ -231,9 +234,9 @@ PPSFastLocalSimulation::~PPSFastLocalSimulation() {}
 void PPSFastLocalSimulation::GenerateTrack(unsigned int idx,
                                            CLHEP::HepRandomEngine &rndEng,
                                            HepMC::GenEvent *gEv,
-                                           unique_ptr<edm::DetSetVector<TotemRPRecHit>> &stripHitColl,
-                                           unique_ptr<edm::DetSetVector<CTPPSDiamondRecHit>> &diamondHitColl,
-                                           unique_ptr<edm::DetSetVector<CTPPSPixelRecHit>> &pixelHitColl,
+                                           unique_ptr<vector<TotemRPRecHit>> &stripHitColl,
+                                           unique_ptr<vector<CTPPSDiamondRecHit>> &diamondHitColl,
+                                           unique_ptr<vector<CTPPSPixelRecHit>> &pixelHitColl,
                                            const CTPPSGeometry &geometry) {
   // generate track
   double bx = 0., by = 0., ax = 0., ay = 0.;
@@ -348,8 +351,8 @@ void PPSFastLocalSimulation::GenerateTrack(unsigned int idx,
         if (verbosity_ > 5)
           printf(" | m=%+8.4f, sigma=%+8.4f\n", v, sigma);
 
-        DetSet<TotemRPRecHit> &hits = stripHitColl->find_or_insert(detId);
-        hits.emplace_back(v, sigma);
+        stripHitColl->emplace_back(v, sigma);
+        stripHitColl->back().setDetId(TotemRPDetId(detId.rawId()));
       }
 
       // diamonds
@@ -363,8 +366,8 @@ void PPSFastLocalSimulation::GenerateTrack(unsigned int idx,
 
         const double width = pitchDiamonds_;
 
-        DetSet<CTPPSDiamondRecHit> &hits = diamondHitColl->find_or_insert(detId);
-        hits.emplace_back(h_loc.x(), width, 0., 0., 0., 0., 0., 0., 0., 0, HPTDCErrorFlags(), false);
+        diamondHitColl->emplace_back(h_loc.x(), width, 0., 0., 0., 0., 0., 0., 0., 0, HPTDCErrorFlags(), false);
+        diamondHitColl->back().setDetId(CTPPSDiamondDetId(detId.rawId()));
       }
 
       // pixels
@@ -382,8 +385,8 @@ void PPSFastLocalSimulation::GenerateTrack(unsigned int idx,
         const LocalPoint lp(h_loc.x(), h_loc.y(), h_loc.z());
         const LocalError le(sigma, 0., sigma);
 
-        DetSet<CTPPSPixelRecHit> &hits = pixelHitColl->find_or_insert(detId);
-        hits.emplace_back(lp, le);
+        pixelHitColl->emplace_back(lp, le);
+        pixelHitColl->back().setDetId(CTPPSPixelDetId(detId.rawId()));
       }
     }
   }
@@ -408,9 +411,9 @@ void PPSFastLocalSimulation::produce(edm::Event &event, const edm::EventSetup &e
   GenEvent *gEv = new GenEvent();
   gEv->set_event_number(event.id().event());
 
-  unique_ptr<DetSetVector<TotemRPRecHit>> stripHitColl(new DetSetVector<TotemRPRecHit>());
-  unique_ptr<DetSetVector<CTPPSDiamondRecHit>> diamondHitColl(new DetSetVector<CTPPSDiamondRecHit>());
-  unique_ptr<DetSetVector<CTPPSPixelRecHit>> pixelHitColl(new DetSetVector<CTPPSPixelRecHit>());
+  unique_ptr<vector<TotemRPRecHit>> stripHitColl(new vector<TotemRPRecHit>());
+  unique_ptr<vector<CTPPSDiamondRecHit>> diamondHitColl(new vector<CTPPSDiamondRecHit>());
+  unique_ptr<vector<CTPPSPixelRecHit>> pixelHitColl(new vector<CTPPSPixelRecHit>());
 
   // run particle loop
   for (unsigned int pi = 0; pi < particlesPerEvent_; pi++) {

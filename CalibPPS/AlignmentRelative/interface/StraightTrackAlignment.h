@@ -15,7 +15,6 @@
 #include <TVectorD.h>
 #include <TFile.h>
 
-#include "DataFormats/Common/interface/DetSetVector.h"
 #include "DataFormats/CTPPSReco/interface/TotemRPRecHit.h"
 #include "DataFormats/CTPPSReco/interface/TotemRPUVPattern.h"
 #include "DataFormats/CTPPSReco/interface/CTPPSDiamondRecHit.h"
@@ -55,10 +54,10 @@ public:
                      edm::ESHandle<CTPPSGeometry> hMisalignedGeometry);
 
   virtual void processEvent(const edm::EventID &eventId,
-                            const edm::DetSetVector<TotemRPUVPattern> &uvPatternsStrip,
-                            const edm::DetSetVector<CTPPSDiamondRecHit> &hitsDiamond,
-                            const edm::DetSetVector<CTPPSPixelRecHit> &hitsPixel,
-                            const edm::DetSetVector<CTPPSPixelLocalTrack> &tracksPixel);
+                            const std::vector<TotemRPUVPattern> &uvPatternsStrip,
+                            const std::vector<CTPPSDiamondRecHit> &hitsDiamond,
+                            const std::vector<CTPPSPixelRecHit> &hitsPixel,
+                            const std::vector<CTPPSPixelLocalTrack> &tracksPixel);
 
   /// performs analyses and fill results variable
   virtual void finish();

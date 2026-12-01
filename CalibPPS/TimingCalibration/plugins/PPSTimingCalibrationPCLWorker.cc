@@ -19,7 +19,6 @@
 #include "Geometry/VeryForwardGeometryBuilder/interface/CTPPSGeometry.h"
 #include "Geometry/Records/interface/VeryForwardRealGeometryRecord.h"
 
-#include "DataFormats/Common/interface/DetSetVector.h"
 #include "DataFormats/CTPPSDetId/interface/CTPPSDiamondDetId.h"
 #include "DataFormats/CTPPSReco/interface/CTPPSDiamondRecHit.h"
 
@@ -48,7 +47,7 @@ private:
                         edm::Handle<T>& handle) const;
 
   const std::vector<edm::InputTag> RecHitTags_;
-  std::vector<edm::EDGetTokenT<edm::DetSetVector<CTPPSDiamondRecHit>>> diamondRecHitTokens_;
+  std::vector<edm::EDGetTokenT<std::vector<CTPPSDiamondRecHit>>> diamondRecHitTokens_;
   const edm::ESGetToken<CTPPSGeometry, VeryForwardRealGeometryRecord> geomEsToken_;
 
   const std::string dqmDir_;
@@ -61,7 +60,7 @@ PPSTimingCalibrationPCLWorker::PPSTimingCalibrationPCLWorker(const edm::Paramete
       geomEsToken_(esConsumes<edm::Transition::BeginRun>()),
       dqmDir_(iConfig.getParameter<std::string>("dqmDir")) {
   for (auto& tag : RecHitTags_)
-    diamondRecHitTokens_.push_back(consumes<edm::DetSetVector<CTPPSDiamondRecHit>>(tag));
+    diamondRecHitTokens_.push_back(consumes<std::vector<CTPPSDiamondRecHit>>(tag));
 }
 
 //------------------------------------------------------------------------------
@@ -93,30 +92,28 @@ void PPSTimingCalibrationPCLWorker::bookHistograms(DQMStore::IBooker& iBooker,
 void PPSTimingCalibrationPCLWorker::dqmAnalyze(const edm::Event& iEvent,
                                                const edm::EventSetup& iSetup,
                                                const TimingCalibrationHistograms& iHists) const {
-  edm::Handle<edm::DetSetVector<CTPPSDiamondRecHit>> dsv_rechits;
+  edm::Handle<std::vector<CTPPSDiamondRecHit>> rechits;
   // then extract the rechits information for later processing
-  searchForProduct(iEvent, diamondRecHitTokens_, RecHitTags_, dsv_rechits);
+  searchForProduct(iEvent, diamondRecHitTokens_, RecHitTags_, rechits);
 
   // ensure timing detectors rechits are found in the event content
-  if (dsv_rechits->empty()) {
+  if (rechits->empty()) {
     edm::LogWarning("PPSTimingCalibrationPCLWorker:dqmAnalyze") << "No rechits retrieved from the event content.";
     return;
   }
-  for (const auto& ds_rechits : *dsv_rechits) {
-    const CTPPSDiamondDetId detid(ds_rechits.detId());
+  for (const auto& rechit : *rechits) {
+    const CTPPSDiamondDetId detid(rechit.detId());
     if (iHists.leadingTimeVsToT.count(detid.rawId()) == 0) {
       edm::LogWarning("PPSTimingCalibrationPCLWorker:dqmAnalyze")
           << "Pad with detId=" << detid << " is not set to be monitored.";
       continue;
     }
-    for (const auto& rechit : ds_rechits) {
-      // skip invalid rechits
-      if (rechit.time() == 0. || rechit.toT() < 0.)
-        continue;
-      iHists.leadingTime.at(detid.rawId())->Fill(rechit.time());
-      iHists.toT.at(detid.rawId())->Fill(rechit.toT());
-      iHists.leadingTimeVsToT.at(detid.rawId())->Fill(rechit.toT(), rechit.time());
-    }
+    // skip invalid rechits
+    if (rechit.time() == 0. || rechit.toT() < 0.)
+      continue;
+    iHists.leadingTime.at(detid.rawId())->Fill(rechit.time());
+    iHists.toT.at(detid.rawId())->Fill(rechit.toT());
+    iHists.leadingTimeVsToT.at(detid.rawId())->Fill(rechit.toT(), rechit.time());
   }
 }
 
