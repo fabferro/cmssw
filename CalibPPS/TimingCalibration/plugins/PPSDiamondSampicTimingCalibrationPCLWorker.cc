@@ -33,7 +33,6 @@
 #include "DataFormats/CTPPSDetId/interface/CTPPSDiamondDetId.h"
 #include "DataFormats/CTPPSDigi/interface/TotemTimingDigi.h"
 #include "DataFormats/CTPPSReco/interface/TotemTimingRecHit.h"
-#include "DataFormats/Common/interface/DetSetVector.h"
 
 //------------------------------------------------------------------------------
 
@@ -72,8 +71,8 @@ private:
   const std::vector<edm::InputTag> digiTags_;
   const std::vector<edm::InputTag> RecHitTags_;
 
-  std::vector<edm::EDGetTokenT<edm::DetSetVector<TotemTimingDigi>>> totemTimingDigiTokens_;
-  std::vector<edm::EDGetTokenT<edm::DetSetVector<TotemTimingRecHit>>> totemTimingRecHitTokens_;
+  std::vector<edm::EDGetTokenT<std::vector<TotemTimingDigi>>> totemTimingDigiTokens_;
+  std::vector<edm::EDGetTokenT<std::vector<TotemTimingRecHit>>> totemTimingRecHitTokens_;
 
   const edm::ESGetToken<CTPPSGeometry, VeryForwardRealGeometryRecord> geomEsToken_;
   const std::string folder_;
@@ -87,9 +86,9 @@ PPSDiamondSampicTimingCalibrationPCLWorker::PPSDiamondSampicTimingCalibrationPCL
       geomEsToken_(esConsumes<edm::Transition::BeginRun>()),
       folder_(iConfig.getParameter<std::string>("folder")) {
   for (auto& tag : digiTags_)
-    totemTimingDigiTokens_.push_back(consumes<edm::DetSetVector<TotemTimingDigi>>(tag));
+    totemTimingDigiTokens_.push_back(consumes<std::vector<TotemTimingDigi>>(tag));
   for (auto& tag : RecHitTags_)
-    totemTimingRecHitTokens_.push_back(consumes<edm::DetSetVector<TotemTimingRecHit>>(tag));
+    totemTimingRecHitTokens_.push_back(consumes<std::vector<TotemTimingRecHit>>(tag));
 }
 
 PPSDiamondSampicTimingCalibrationPCLWorker::~PPSDiamondSampicTimingCalibrationPCLWorker() {}
@@ -100,8 +99,8 @@ void PPSDiamondSampicTimingCalibrationPCLWorker::dqmAnalyze(
     edm::Event const& iEvent,
     edm::EventSetup const& iSetup,
     Histograms_PPSDiamondSampicTimingCalibrationPCLWorker const& histos) const {
-  edm::Handle<edm::DetSetVector<TotemTimingDigi>> timingDigi;
-  edm::Handle<edm::DetSetVector<TotemTimingRecHit>> timingRecHit;
+  edm::Handle<std::vector<TotemTimingDigi>> timingDigi;
+  edm::Handle<std::vector<TotemTimingRecHit>> timingRecHit;
 
   searchForProduct(iEvent, totemTimingDigiTokens_, digiTags_, timingDigi);
   searchForProduct(iEvent, totemTimingRecHitTokens_, RecHitTags_, timingRecHit);
@@ -112,19 +111,16 @@ void PPSDiamondSampicTimingCalibrationPCLWorker::dqmAnalyze(
     return;
   }
 
-  for (const auto& digis : *timingDigi) {
-    const CTPPSDiamondDetId detId(digis.detId());
-    for (const auto& digi : digis) {
-      histos.db.at(detId.rawId())->Fill(digi.hardwareBoardId());
-      histos.sampic.at(detId.rawId())->Fill(digi.hardwareSampicId());
-      histos.channel.at(detId.rawId())->Fill(digi.hardwareChannelId());
-    }
+  for (const auto& digi : *timingDigi) {
+    const CTPPSDiamondDetId detId(digi.detId());
+    histos.db.at(detId.rawId())->Fill(digi.hardwareBoardId());
+    histos.sampic.at(detId.rawId())->Fill(digi.hardwareSampicId());
+    histos.channel.at(detId.rawId())->Fill(digi.hardwareChannelId());
   }
 
-  for (const auto& recHits : *timingRecHit) {
-    const CTPPSDiamondDetId detId(recHits.detId());
-    for (const auto& recHit : recHits)
-      histos.timeHisto.at(detId.rawId())->Fill(recHit.time());
+  for (const auto& recHit : *timingRecHit) {
+    const CTPPSDiamondDetId detId(recHit.detId());
+    histos.timeHisto.at(detId.rawId())->Fill(recHit.time());
   }
 }
 

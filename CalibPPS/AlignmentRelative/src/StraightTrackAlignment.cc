@@ -20,6 +20,7 @@
 #include "CalibPPS/AlignmentRelative/interface/JanAlignmentAlgorithm.h"
 
 #include <set>
+#include <map>
 #include <unordered_set>
 #include <vector>
 #include <string>
@@ -287,10 +288,10 @@ void StraightTrackAlignment::begin(edm::ESHandle<CTPPSRPAlignmentCorrectionsData
 //----------------------------------------------------------------------------------------------------
 
 void StraightTrackAlignment::processEvent(const edm::EventID &eventId,
-                                          const DetSetVector<TotemRPUVPattern> &uvPatternsStrip,
-                                          const DetSetVector<CTPPSDiamondRecHit> &hitsDiamond,
-                                          const edm::DetSetVector<CTPPSPixelRecHit> &hitsPixel,
-                                          const DetSetVector<CTPPSPixelLocalTrack> &tracksPixel) {
+                                          const std::vector<TotemRPUVPattern> &uvPatternsStrip,
+                                          const std::vector<CTPPSDiamondRecHit> &hitsDiamond,
+                                          const std::vector<CTPPSPixelRecHit> &hitsPixel,
+                                          const std::vector<CTPPSPixelLocalTrack> &tracksPixel) {
   eventsTotal++;
 
   if (verbosity > 9)
@@ -301,8 +302,12 @@ void StraightTrackAlignment::processEvent(const edm::EventID &eventId,
   HitCollection hitSelection;
 
   // strips
-  for (const auto &pv : uvPatternsStrip) {
-    const CTPPSDetId detId(pv.detId());
+  map<unsigned int, vector<const TotemRPUVPattern *>> patternsByDetId;
+  for (const auto &pattern : uvPatternsStrip)
+    patternsByDetId[pattern.detId().rawId()].push_back(&pattern);
+
+  for (const auto &[rawId, patterns] : patternsByDetId) {
+    const CTPPSDetId detId(rawId);
     const unsigned int rpDecId = detId.arm() * 100 + detId.station() * 10 + detId.rp();
 
     // skip if RP not selected
@@ -312,8 +317,8 @@ void StraightTrackAlignment::processEvent(const edm::EventID &eventId,
     // require exactly 1 U and 1 V pattern, i.e. unique U-V association
     unsigned int n_U = 0, n_V = 0;
     unsigned int idx_U = 0, idx_V = 0;
-    for (unsigned int pi = 0; pi < pv.size(); pi++) {
-      const TotemRPUVPattern &pattern = pv[pi];
+    for (unsigned int pi = 0; pi < patterns.size(); pi++) {
+      const TotemRPUVPattern &pattern = *patterns[pi];
 
       switch (pattern.projection()) {
         case TotemRPUVPattern::projU:
@@ -335,27 +340,26 @@ void StraightTrackAlignment::processEvent(const edm::EventID &eventId,
       continue;
 
     // skip if patterns not reasonable
-    if (!pv[idx_U].fittable() || !pv[idx_V].fittable())
+    if (!patterns[idx_U]->fittable() || !patterns[idx_V]->fittable())
       continue;
 
     // add hits from the U and V pattern
-    for (const auto &pattern : {pv[idx_U], pv[idx_V]}) {
-      for (const auto &hitsDetSet : pattern.hits()) {
+    for (const auto *pattern : {patterns[idx_U], patterns[idx_V]}) {
+      for (const auto &hit : pattern->hits()) {
         // skip if sensor not in geometry
-        if (!task.geometry.isValidSensorId(hitsDetSet.detId()))
+        if (!task.geometry.isValidSensorId(hit.detId()))
           continue;
 
-        const double &z = task.geometry.get(hitsDetSet.detId()).z;
-        for (auto &hit : hitsDetSet)
-          hitSelection.emplace_back(Hit(hitsDetSet.detId(), 2, hit.position(), hit.sigma(), z));
+        const double &z = task.geometry.get(hit.detId()).z;
+        hitSelection.emplace_back(Hit(hit.detId(), 2, hit.position(), hit.sigma(), z));
       }
     }
   }
 
   // diamonds
-  for (const auto &pv : hitsDiamond) {
+  for (const auto &hit : hitsDiamond) {
     // skip if RP not selected
-    const CTPPSDetId detId(pv.detId());
+    const CTPPSDetId detId(hit.detId());
     const unsigned int rpDecId = detId.arm() * 100 + detId.station() * 10 + detId.rp();
 
     // skip if RP not selected
@@ -366,20 +370,19 @@ void StraightTrackAlignment::processEvent(const edm::EventID &eventId,
     if (!task.geometry.isValidSensorId(detId))
       continue;
 
-    const double &z = task.geometry.get(pv.detId()).z;
+    const double &z = task.geometry.get(detId).z;
 
-    for (const auto &h : pv)
-      hitSelection.emplace_back(Hit(pv.detId(), 1, h.x(), h.xWidth() / sqrt(12.), z));
+    hitSelection.emplace_back(Hit(detId, 1, hit.x(), hit.xWidth() / sqrt(12.), z));
   }
 
   // pixels: data from rec hits
   map<unsigned int, unsigned int> pixelPlaneMultiplicity;
-  for (const auto &pv : hitsPixel)
-    pixelPlaneMultiplicity[pv.detId()] += pv.size();
+  for (const auto &hit : hitsPixel)
+    pixelPlaneMultiplicity[hit.detId().rawId()]++;
 
-  for (const auto &pv : hitsPixel) {
+  for (const auto &hit : hitsPixel) {
     // skip if RP not selected
-    const CTPPSDetId detId(pv.detId());
+    const CTPPSDetId detId(hit.detId());
     const unsigned int rpDecId = detId.arm() * 100 + detId.station() * 10 + detId.rp();
 
     // skip if RP not selected
@@ -391,33 +394,36 @@ void StraightTrackAlignment::processEvent(const edm::EventID &eventId,
       continue;
 
     // skip if plane multiplicity greater than 1
-    if (pixelPlaneMultiplicity[pv.detId()] > 1)
+    if (pixelPlaneMultiplicity[detId.rawId()] > 1)
       continue;
 
-    for (const auto &h : pv) {
-      const auto &dg = task.geometry.get(pv.detId());
-      const double dz1 = dg.getDirectionData(1).dz;
-      const double dz2 = dg.getDirectionData(2).dz;
-      const double z = dg.z + h.point().x() * dz1 + h.point().y() * dz2;
+    const auto &dg = task.geometry.get(detId);
+    const double dz1 = dg.getDirectionData(1).dz;
+    const double dz2 = dg.getDirectionData(2).dz;
+    const double z = dg.z + hit.point().x() * dz1 + hit.point().y() * dz2;
 
-      double x_unc = sqrt(h.error().xx());
-      double y_unc = sqrt(h.error().yy());
+    double x_unc = sqrt(hit.error().xx());
+    double y_unc = sqrt(hit.error().yy());
 
-      // TODO: Check this
+    // TODO: Check this
 
-      if (x_unc <= 0.)
-        x_unc = 10E-3;  // mm
-      if (y_unc <= 0.)
-        y_unc = 10E-3;  // mm
+    if (x_unc <= 0.)
+      x_unc = 10E-3;  // mm
+    if (y_unc <= 0.)
+      y_unc = 10E-3;  // mm
 
-      hitSelection.emplace_back(Hit(pv.detId(), 1, h.point().x(), x_unc, z));
-      hitSelection.emplace_back(Hit(pv.detId(), 2, h.point().y(), y_unc, z));
-    }
+    hitSelection.emplace_back(Hit(detId, 1, hit.point().x(), x_unc, z));
+    hitSelection.emplace_back(Hit(detId, 2, hit.point().y(), y_unc, z));
   }
 
   // pixels: data from tracks
-  for (const auto &pv : tracksPixel) {
-    const CTPPSDetId rpId(pv.detId());
+  map<unsigned int, unsigned int> validTracksByRP;
+  for (const auto &track : tracksPixel)
+    if (track.isValid())
+      validTracksByRP[track.detId().rawId()]++;
+
+  for (const auto &track : tracksPixel) {
+    const CTPPSDetId rpId(track.detId());
     const unsigned int rpDecId = rpId.arm() * 100 + rpId.station() * 10 + rpId.rp();
 
     // skip if RP not selected
@@ -425,50 +431,39 @@ void StraightTrackAlignment::processEvent(const edm::EventID &eventId,
       continue;
 
     // skip if more than 1 (valid) track in the RP
-    unsigned int n_valid_tracks = 0;
-    for (const auto &tr : pv) {
-      if (tr.isValid())
-        n_valid_tracks++;
-    }
-
-    if (n_valid_tracks > 1)
+    if (validTracksByRP[rpId.rawId()] > 1)
       continue;
 
-    // go through all valid tracks
-    for (const auto &tr : pv) {
-      if (!tr.isValid())
+    if (!track.isValid())
+      continue;
+
+    // go through all associated rec hits
+    for (const auto &hit : track.hits()) {
+      const CTPPSPixelDetId senId(hit.detId());
+
+      // skip if sensor not in geometry
+      if (!task.geometry.isValidSensorId(senId))
         continue;
 
-      // go through all associated rec hits
-      for (const auto &hv : tr.hits()) {
-        const CTPPSPixelDetId senId(hv.detId());
+      // skip hit if not used for fit
+      if (!hit.isUsedForFit())
+        continue;
 
-        // skip if sensor not in geometry
-        if (!task.geometry.isValidSensorId(senId))
-          continue;
+      const auto &dg = task.geometry.get(senId);
+      const double dz1 = dg.getDirectionData(1).dz;
+      const double dz2 = dg.getDirectionData(2).dz;
+      const double z = dg.z + hit.point().x() * dz1 + hit.point().y() * dz2;
 
-        for (const auto &h : hv) {
-          // skip hit if not used for fit
-          if (!h.isUsedForFit())
-            continue;
+      double x_unc = sqrt(hit.error().xx());
+      double y_unc = sqrt(hit.error().yy());
 
-          const auto &dg = task.geometry.get(senId);
-          const double dz1 = dg.getDirectionData(1).dz;
-          const double dz2 = dg.getDirectionData(2).dz;
-          const double z = dg.z + h.point().x() * dz1 + h.point().y() * dz2;
+      if (x_unc <= 0.)
+        x_unc = 10E-3;  // mm
+      if (y_unc <= 0.)
+        y_unc = 10E-3;  // mm
 
-          double x_unc = sqrt(h.error().xx());
-          double y_unc = sqrt(h.error().yy());
-
-          if (x_unc <= 0.)
-            x_unc = 10E-3;  // mm
-          if (y_unc <= 0.)
-            y_unc = 10E-3;  // mm
-
-          hitSelection.emplace_back(Hit(senId, 1, h.point().x(), x_unc, z));
-          hitSelection.emplace_back(Hit(senId, 2, h.point().y(), y_unc, z));
-        }
-      }
+      hitSelection.emplace_back(Hit(senId, 1, hit.point().x(), x_unc, z));
+      hitSelection.emplace_back(Hit(senId, 2, hit.point().y(), y_unc, z));
     }
   }
 
