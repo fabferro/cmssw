@@ -7,12 +7,12 @@ RecoCTPPSAOD = cms.PSet(
 
     # tracking strip
     'keep TotemFEDInfos_totemRPRawToDigi_*_*',
-    'keep TotemRPDigi_totemRPRawToDigi_*_*',
-    'keep TotemVFATStatus_totemRPRawToDigi_*_*',
-    'keep TotemRPCluster_totemRPClusterProducer_*_*',
-    'keep TotemRPRecHit_totemRPRecHitProducer_*_*',
-    'keep TotemRPUVPattern_totemRPUVPatternFinder_*_*',
-    'keep TotemRPLocalTrack_totemRPLocalTrackFitter_*_*',
+    'keep TotemRPDigis_totemRPRawToDigi_*_*',
+    'keep TotemVFATStatuss_totemRPRawToDigi_*_*',
+    'keep TotemRPClusters_totemRPClusterProducer_*_*',
+    'keep TotemRPRecHits_totemRPRecHitProducer_*_*',
+    'keep TotemRPUVPatterns_totemRPUVPatternFinder_*_*',
+    'keep TotemRPLocalTracks_totemRPLocalTrackFitter_*_*',
 
     # totem T2
     'keep TotemFEDInfos_totemT2Digis_*_*',
@@ -21,8 +21,8 @@ RecoCTPPSAOD = cms.PSet(
 
     # timing diamonds
     'keep TotemFEDInfos_ctppsDiamondRawToDigi_*_*',
-    'keep CTPPSDiamondDigi_ctppsDiamondRawToDigi_*_*',
-    'keep TotemVFATStatus_ctppsDiamondRawToDigi_*_*',
+    'keep CTPPSDiamondDigis_ctppsDiamondRawToDigi_*_*',
+    'keep TotemVFATStatuss_ctppsDiamondRawToDigi_*_*',
     'keep CTPPSDiamondRecHits_ctppsDiamondRecHits_*_*',
     'keep CTPPSDiamondLocalTracks_ctppsDiamondLocalTracks_*_*',
 
@@ -30,14 +30,14 @@ RecoCTPPSAOD = cms.PSet(
     'keep TotemTimingLocalTracks_diamondSampicLocalTracks_*_*',
 
     # TOTEM timing
-    'keep TotemTimingDigi_totemTimingRawToDigi_*_*',
+    'keep TotemTimingDigis_totemTimingRawToDigi_*_*',
     'keep TotemTimingRecHits_totemTimingRecHits_*_*',
     'keep TotemTimingLocalTracks_totemTimingLocalTracks_*_*',
 
     # tracking pixels
-    'keep CTPPSPixelDigi_ctppsPixelDigis_*_*',
-    'keep CTPPSPixelDataError_ctppsPixelDigis_*_*',
-    'keep CTPPSPixelCluster_ctppsPixelClusters_*_*',
+    'keep CTPPSPixelDigis_ctppsPixelDigis_*_*',
+    'keep CTPPSPixelDataErrors_ctppsPixelDigis_*_*',
+    'keep CTPPSPixelClusters_ctppsPixelClusters_*_*',
     'keep CTPPSPixelRecHits_ctppsPixelRecHits_*_*',
     'keep CTPPSPixelLocalTracks_ctppsPixelLocalTracks_*_*',
 
